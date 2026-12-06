@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Node ${{ matrix.node }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [20, 22]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax checks
+        run: npm run check
+
+      - name: Frontend CSP hygiene check
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("fs");
+            const html = fs.readFileSync("index.html", "utf8");
+            if (/\son[a-z]+\s*=/i.test(html)) {
+              console.error("Inline event handler detected in index.html (breaks strict CSP)");
+              process.exit(1);
+            }
+            if (/<script(?![^>]*\bsrc=)/i.test(html)) {
+              console.error("Inline <script> tag detected in index.html (breaks strict CSP)");
+              process.exit(1);
+            }
+            console.log("index.html strict CSP hygiene OK");
+          '
+
+      - name: Run automated tests
+        run: npm test

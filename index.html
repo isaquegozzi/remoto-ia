@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="light">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-  <title>Remoto IA V2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Remoto IA</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Nunito:wght@500;600;700&display=swap" rel="stylesheet">
@@ -13,96 +14,318 @@
 <div class="mobile-app-shell">
   <header class="mobile-top-header">
     <div class="top-bar-row">
-      <div class="host-status-cluster" onclick="openSettingsModal()">
+      <button type="button" class="host-status-cluster" id="btn-host-status" aria-label="Configurações de conexão com o Host">
         <span class="brand-text">Remoto IA</span>
-        <span class="status-indicator-dot" id="nav-dot-indicator"></span>
+        <span class="status-indicator-dot" id="nav-dot-indicator" aria-hidden="true"></span>
         <span class="host-pc-id" id="nav-host-id">Host offline</span>
-      </div>
+      </button>
       <div class="header-right-actions">
-        <button class="pill-btn-subtle" onclick="runPingTest()">Atualizar</button>
-        <button class="pill-btn-subtle" onclick="toggleTheme()" id="theme-toggle-btn">Tema: Claro</button>
-        <button class="pill-btn-subtle" onclick="openSettingsModal()">Config</button>
+        <button type="button" class="pill-btn-subtle" id="btn-refresh-status">Atualizar</button>
+        <button type="button" class="pill-btn-subtle" id="theme-toggle-btn">Tema</button>
+        <button type="button" class="pill-btn-subtle" id="btn-open-settings">Config</button>
       </div>
     </div>
-    <div class="agent-tabs-segmented">
-      <button class="segmented-tab active" id="tab-btn-codex" onclick="switchAgentTab('codex')">Codex Remote</button>
-      <button class="segmented-tab" id="tab-btn-claude" onclick="switchAgentTab('claude')">Claude Remote</button>
+
+    <div class="agent-tabs-segmented" role="tablist" aria-label="Selecionar agente">
+      <button type="button" role="tab" class="segmented-tab active" id="tab-btn-codex" aria-selected="true" aria-controls="codex-remote-container">Codex Remote</button>
+      <button type="button" role="tab" class="segmented-tab" id="tab-btn-claude" aria-selected="false" aria-controls="claude-remote-container">Claude Remote</button>
     </div>
   </header>
 
-  <div class="main-viewport-content">
-    <div id="codex-remote-container" class="agent-container active">
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <div id="alert-region" class="visually-hidden" role="alert" aria-live="assertive" aria-atomic="true"></div>
+
+  <main class="main-viewport-content">
+    <section id="codex-remote-container" class="agent-container active" role="tabpanel" aria-labelledby="tab-btn-codex">
       <div id="codex-list-screen" class="mobile-screen active">
-        <div class="search-box-container"><input class="search-input" placeholder="Pesquisar tarefas Codex..." onkeyup="filterThreads('codex',this.value)"></div>
-        <div class="projects-section">
-          <div class="mcp-status-header"><h2 class="section-title">Threads reais do Codex</h2><span class="badge-pill-sm" id="codex-sub-badge">Verificando</span></div>
-          <div class="project-dropdown-row"><span class="project-name" id="codex-active-project-label">Codex App Server</span><button class="icon-btn-subtle" onclick="createNewTask('codex')">+ Novo</button></div>
+        <div class="search-box-container">
+          <label for="codex-search-input" class="visually-hidden">Pesquisar tarefas Codex</label>
+          <input id="codex-search-input" type="search" class="search-input" placeholder="Pesquisar tarefas Codex...">
         </div>
-        <div id="codex-threads-list" class="threads-list"></div>
-        <div class="floating-bottom-dock"><button class="floating-pill-btn" onclick="createNewTask('codex')">+ Nova tarefa</button></div>
+        <div class="projects-section">
+          <div class="mcp-status-header">
+            <h1 class="section-title">Threads reais do Codex</h1>
+            <span class="badge-pill-sm" id="codex-sub-badge">Verificando</span>
+          </div>
+          <div class="project-dropdown-row">
+            <button type="button" class="dropdown-trigger" id="btn-codex-pick-project" title="Escolher pasta do projeto">
+              <span class="project-name" id="codex-active-project-label">Selecione um projeto</span>
+            </button>
+            <button type="button" class="icon-btn-subtle" id="btn-codex-new-top">+ Novo</button>
+          </div>
+        </div>
+        <ul id="codex-threads-list" class="threads-list" role="list"></ul>
+        <div class="floating-bottom-dock">
+          <button type="button" class="floating-pill-btn" id="btn-codex-new-float">+ Nova tarefa</button>
+        </div>
       </div>
+
       <div id="codex-detail-screen" class="mobile-screen flex-screen">
-        <div class="detail-header"><button class="back-btn" onclick="closeThreadDetail('codex')">&larr; Voltar</button><div class="detail-header-info"><h3 id="codex-chat-title" class="detail-title">Codex</h3><span id="codex-chat-sub" class="detail-subtitle"></span></div><button class="icon-btn-subtle" onclick="interruptCurrent('codex')">Parar</button></div>
-        <div id="codex-chat-feed" class="chat-messages-container"></div>
-        <div class="chat-bottom-input-bar">
-          <button class="btn-mode-toggle" id="btn-codex-send-mode" onclick="toggleSendMode('codex')"><span id="codex-mode-icon">+</span><span id="codex-mode-label">Sequência</span></button>
-          <input id="codex-input-field" class="chat-input" placeholder="Instrução para Codex..." onkeydown="if(event.key==='Enter')sendChatMessage('codex')">
-          <button class="btn-send-pill" onclick="sendChatMessage('codex')">Enviar</button>
+        <div class="detail-header">
+          <button type="button" class="back-btn" id="btn-codex-back">&larr; Voltar</button>
+          <div class="detail-header-info">
+            <h2 id="codex-chat-title" class="detail-title">Codex</h2>
+            <span id="codex-chat-sub" class="detail-subtitle"></span>
+          </div>
+          <button type="button" class="icon-btn-subtle" id="btn-codex-resume" title="Retomar thread no Codex">Retomar</button>
+          <button type="button" class="icon-btn-subtle" id="btn-codex-interrupt">Parar</button>
         </div>
+        <div id="codex-chat-feed" class="chat-messages-container" aria-live="polite"></div>
+        <form id="codex-chat-form" class="chat-bottom-input-bar">
+          <button type="button" class="btn-mode-toggle" id="btn-codex-send-mode" aria-pressed="false" title="Alternar modo de envio: Sequência ou Steer">
+            <span id="codex-mode-icon" aria-hidden="true">+</span>
+            <span id="codex-mode-label">Sequência</span>
+          </button>
+          <label for="codex-input-field" class="visually-hidden">Instrução para Codex</label>
+          <input id="codex-input-field" class="chat-input" placeholder="Instrução para Codex..." autocomplete="off">
+          <button type="submit" class="btn-send-pill">Enviar</button>
+        </form>
       </div>
-    </div>
+    </section>
 
-    <div id="claude-remote-container" class="agent-container">
+    <section id="claude-remote-container" class="agent-container" role="tabpanel" aria-labelledby="tab-btn-claude">
       <div id="claude-list-screen" class="mobile-screen active">
-        <div class="search-box-container"><input class="search-input" placeholder="Pesquisar sessões Claude..." onkeyup="filterThreads('claude',this.value)"></div>
+        <div class="search-box-container">
+          <label for="claude-search-input" class="visually-hidden">Pesquisar sessões Claude</label>
+          <input id="claude-search-input" type="search" class="search-input" placeholder="Pesquisar sessões Claude...">
+        </div>
         <div class="projects-section">
-          <div class="mcp-status-header"><h2 class="section-title">Sessões Claude Code</h2><span class="badge-pill-sm" id="claude-sub-badge">Verificando</span></div>
-          <p class="caption-sm text-mute">Usa o Claude Code instalado e autenticado no próprio PC host.</p>
+          <div class="mcp-status-header">
+            <h1 class="section-title">Sessões Claude Code</h1>
+            <span class="badge-pill-sm" id="claude-sub-badge">Verificando</span>
+          </div>
+          <div class="project-dropdown-row">
+            <button type="button" class="dropdown-trigger" id="btn-claude-pick-project" title="Escolher pasta do projeto">
+              <span class="project-name" id="claude-active-project-label">Selecione um projeto</span>
+            </button>
+            <button type="button" class="icon-btn-subtle" id="btn-claude-new-top">+ Nova</button>
+          </div>
         </div>
-        <div id="claude-threads-list" class="threads-list"></div>
-        <div class="floating-bottom-dock"><button class="floating-pill-btn" onclick="createNewTask('claude')">+ Nova sessão</button></div>
+        <ul id="claude-threads-list" class="threads-list" role="list"></ul>
+        <div class="floating-bottom-dock">
+          <button type="button" class="floating-pill-btn" id="btn-claude-new-float">+ Nova sessão</button>
+        </div>
       </div>
+
       <div id="claude-detail-screen" class="mobile-screen flex-screen">
-        <div class="detail-header"><button class="back-btn" onclick="closeThreadDetail('claude')">&larr; Voltar</button><div class="detail-header-info"><h3 id="claude-chat-title" class="detail-title">Claude</h3><span id="claude-chat-sub" class="detail-subtitle"></span></div><button class="icon-btn-subtle" onclick="interruptCurrent('claude')">Parar</button></div>
-        <div id="claude-chat-feed" class="chat-messages-container"></div>
-        <div class="chat-bottom-input-bar">
-          <select id="claude-model-select" class="model-select-pill"><option value="sonnet">Sonnet</option><option value="opus">Opus</option><option value="haiku">Haiku</option><option value="fable">Fable</option></select>
-          <input id="claude-input-field" class="chat-input" placeholder="Instrução para Claude..." onkeydown="if(event.key==='Enter')sendChatMessage('claude')">
-          <button class="btn-send-pill" onclick="sendChatMessage('claude')">Enviar</button>
+        <div class="detail-header">
+          <button type="button" class="back-btn" id="btn-claude-back">&larr; Voltar</button>
+          <div class="detail-header-info">
+            <h2 id="claude-chat-title" class="detail-title">Claude</h2>
+            <span id="claude-chat-sub" class="detail-subtitle"></span>
+          </div>
+          <button type="button" class="icon-btn-subtle" id="btn-claude-resume" title="Retomar sessão Claude">Retomar</button>
+          <button type="button" class="icon-btn-subtle" id="btn-claude-interrupt">Parar</button>
         </div>
+        <div id="claude-chat-feed" class="chat-messages-container" aria-live="polite"></div>
+        <form id="claude-chat-form" class="chat-bottom-input-bar">
+          <label for="claude-model-select" class="visually-hidden">Modelo Claude</label>
+          <select id="claude-model-select" class="model-select-pill">
+            <option value="sonnet">Sonnet</option>
+            <option value="opus">Opus</option>
+            <option value="haiku">Haiku</option>
+          </select>
+          <label for="claude-input-field" class="visually-hidden">Instrução para Claude</label>
+          <input id="claude-input-field" class="chat-input" placeholder="Instrução para Claude..." autocomplete="off">
+          <button type="submit" class="btn-send-pill">Enviar</button>
+        </form>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
 </div>
 
-<div id="modal-gateway" class="modal-backdrop hidden">
+<!-- Modal: Conexão e Segurança -->
+<dialog id="modal-gateway" class="app-dialog" closedby="any" aria-labelledby="gateway-dialog-title">
   <div class="modal-card">
-    <div class="modal-header"><div><h3 class="heading-md">Conexão com o Host</h3><p class="caption-sm text-mute">Local no PC ou Relay WebSocket para acesso externo</p></div><button class="btn-close-modal" onclick="closeSettingsModal()">✕</button></div>
-    <div class="modal-body">
-      <div class="mode-switch-group-3">
-        <button class="btn-mode-tab active" id="mode-sub-btn" onclick="selectConnectionMode('sub')">Host Local</button>
-        <button class="btn-mode-tab" id="mode-relay-btn" onclick="selectConnectionMode('relay')">Relay Web</button>
-        <button class="btn-mode-tab" id="mode-api-btn" disabled>API direta: não</button>
+    <div class="modal-header">
+      <div>
+        <h1 id="gateway-dialog-title" class="heading-md">Conexão com o Host</h1>
+        <p class="caption-sm text-mute">Sessão assinada com expiração e proteção contra replay</p>
       </div>
-      <div id="form-sub-container" class="config-form-section">
-        <div class="callout-subtle"><p class="body-sm"><strong>Local:</strong> use esta opção no navegador do mesmo PC. O frontend fala com <code>127.0.0.1:8081</code> e exige o token mostrado pelo Host.</p></div>
-        <div class="form-field mt-3"><label class="caption-sm text-mute">URL do Host</label><input id="local-bridgeurl-input" class="text-input" value="http://127.0.0.1:8081"></div>
-        <div class="form-field mt-2"><label class="caption-sm text-mute">Pairing token</label><input id="local-token-input" class="text-input" placeholder="Cole o token mostrado por npm run host"></div>
-        <div class="form-field mt-2"><button class="button-primary btn-full-width" onclick="connectSubscriptionOneClick('codex')">Login ChatGPT/Codex por Device Code</button></div>
-        <div class="form-field mt-2"><button class="button-secondary btn-full-width" onclick="connectSubscriptionOneClick('claude')">Verificar Claude Code</button></div>
-      </div>
-      <div id="form-relay-container" class="config-form-section hidden">
-        <div class="callout-subtle"><p class="body-sm"><strong>Relay:</strong> o Host PC conecta para fora via WSS. O celular usa o mesmo Host ID e token. Não existe acesso a <code>localhost</code> do telefone.</p></div>
-        <div class="form-field mt-3"><label class="caption-sm text-mute">WebSocket Relay</label><input id="relay-bridgeurl-input" class="text-input" placeholder="wss://relay.seudominio.com"></div>
-        <div class="form-field mt-2"><label class="caption-sm text-mute">Host ID</label><input id="relay-hostid-input" class="text-input" placeholder="DESKTOP-XXXX"></div>
-        <div class="form-field mt-2"><label class="caption-sm text-mute">Pairing token</label><input id="relay-token-input" class="text-input" placeholder="Mesmo token do Host"></div>
-      </div>
-      <div id="form-api-container" class="config-form-section hidden"></div>
-      <div id="ping-test-result" class="ping-result-box hidden mt-3"><span class="status-indicator-dot" id="ping-dot"></span><span id="ping-test-text"></span></div>
+      <form method="dialog">
+        <button type="submit" class="btn-close-modal" aria-label="Fechar configurações">✕</button>
+      </form>
     </div>
-    <div class="modal-footer"><button class="button-secondary" onclick="runPingTest()">Testar</button><button class="button-primary" onclick="saveConnectionSettings()">Salvar</button></div>
+
+    <div class="modal-body">
+      <div class="mode-switch-group-2" role="group" aria-label="Modo de transporte">
+        <button type="button" class="btn-mode-tab active" id="mode-sub-btn">Host Local</button>
+        <button type="button" class="btn-mode-tab" id="mode-relay-btn">Relay WebSocket</button>
+      </div>
+
+      <div id="form-sub-container" class="config-form-section">
+        <div class="callout-subtle">
+          <p class="body-sm"><strong>Local:</strong> comunica com <code>127.0.0.1:8081</code> e troca o pairing token por uma sessão assinada (cookie HttpOnly no mesmo host ou token curto em memória).</p>
+        </div>
+        <div class="form-field mt-3">
+          <label for="local-bridgeurl-input" class="caption-sm text-mute">URL do Host</label>
+          <input id="local-bridgeurl-input" type="url" class="text-input" value="http://127.0.0.1:8081" autocomplete="url">
+        </div>
+        <div class="form-field mt-2">
+          <label for="local-token-input" class="caption-sm text-mute">Pairing token (usado apenas no pareamento)</label>
+          <div class="input-with-btn">
+            <input id="local-token-input" type="password" class="text-input" placeholder="Cole o token mostrado por npm run host" autocomplete="off">
+            <button type="button" class="button-secondary btn-compact" id="btn-toggle-local-token" aria-pressed="false">Mostrar</button>
+          </div>
+        </div>
+        <div class="form-field mt-2">
+          <button type="button" class="button-primary btn-full-width" id="btn-codex-device-login">Login ChatGPT/Codex por Device Code</button>
+        </div>
+        <div class="form-field mt-2">
+          <button type="button" class="button-secondary btn-full-width" id="btn-claude-check-auth">Verificar status do Claude Code</button>
+        </div>
+      </div>
+
+      <div id="form-relay-container" class="config-form-section hidden">
+        <div class="callout-subtle">
+          <p class="body-sm"><strong>Relay:</strong> handshake challenge-response HMAC via WSS — o pairing token nunca trafega em texto claro pelo relay.</p>
+        </div>
+        <div class="form-field mt-3">
+          <label for="relay-bridgeurl-input" class="caption-sm text-mute">WebSocket Relay (wss://)</label>
+          <input id="relay-bridgeurl-input" type="url" class="text-input" placeholder="wss://relay.seudominio.com" autocomplete="url">
+        </div>
+        <div class="form-field mt-2">
+          <label for="relay-hostid-input" class="caption-sm text-mute">Host ID</label>
+          <input id="relay-hostid-input" type="text" class="text-input" placeholder="MEU-PC" autocomplete="off">
+        </div>
+        <div class="form-field mt-2">
+          <label for="relay-token-input" class="caption-sm text-mute">Pairing token (não salvo em localStorage)</label>
+          <div class="input-with-btn">
+            <input id="relay-token-input" type="password" class="text-input" placeholder="Cole o token do Host para parear" autocomplete="off">
+            <button type="button" class="button-secondary btn-compact" id="btn-toggle-relay-token" aria-pressed="false">Mostrar</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="session-security-panel" class="callout-subtle mt-3 hidden">
+        <p class="body-sm"><strong>Sessão ativa:</strong> <span id="session-info-text">—</span></p>
+        <div id="rotated-pairing-box" class="rotated-token-box hidden mt-2">
+          <span class="caption-sm text-mute">Novo pairing token:</span>
+          <code id="rotated-pairing-value"></code>
+        </div>
+        <div class="security-actions-row mt-2">
+          <button type="button" class="button-secondary btn-compact" id="btn-rotate-pairing">Rotacionar pairing</button>
+          <button type="button" class="button-secondary btn-compact" id="btn-logout-session">Sair</button>
+          <button type="button" class="button-danger btn-compact" id="btn-rotate-keys">Revogar todas</button>
+        </div>
+      </div>
+
+      <div id="ping-test-result" class="ping-result-box hidden mt-3" role="status" aria-live="polite">
+        <span class="status-indicator-dot" id="ping-dot" aria-hidden="true"></span>
+        <span id="ping-test-text"></span>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="button-secondary" id="btn-test-connection">Testar</button>
+      <button type="button" class="button-primary" id="btn-save-connection">Conectar e salvar</button>
+    </div>
   </div>
-</div>
+</dialog>
+
+<!-- Modal: Seletor Seguro de Pasta + Nova Tarefa -->
+<dialog id="modal-new-task" class="app-dialog" closedby="any" aria-labelledby="new-task-dialog-title">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div>
+        <h1 id="new-task-dialog-title" class="heading-md">Nova tarefa</h1>
+        <p id="new-task-dialog-subtitle" class="caption-sm text-mute">Escolha uma pasta dentro da allowlist do host</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn-close-modal" aria-label="Fechar seletor de projeto">✕</button>
+      </form>
+    </div>
+
+    <div class="modal-body">
+      <div class="form-field">
+        <span class="caption-sm text-mute">Diretórios raiz permitidos (REMOTO_ALLOWED_ROOTS)</span>
+        <div id="project-roots-chips" class="mcp-chips-row mt-1"></div>
+      </div>
+
+      <div class="project-browser-bar mt-2">
+        <button type="button" class="button-secondary btn-compact" id="btn-dir-up" disabled>&uarr; Subir</button>
+        <code id="project-current-path" class="project-path-preview">—</code>
+      </div>
+
+      <div class="form-field mt-2">
+        <label for="project-dir-filter" class="visually-hidden">Filtrar pastas</label>
+        <input id="project-dir-filter" type="search" class="text-input" placeholder="Filtrar subpastas...">
+      </div>
+
+      <ul id="project-dir-list" class="dir-list mt-2" role="list"></ul>
+
+      <div id="new-task-fields" class="mt-3">
+        <div class="form-field">
+          <label for="new-task-title-input" class="caption-sm text-mute">Nome da tarefa</label>
+          <input id="new-task-title-input" type="text" class="text-input" placeholder="Ex.: Revisar autenticação" maxlength="120" autocomplete="off">
+        </div>
+
+        <div id="new-task-codex-opts" class="form-grid-2 mt-2 hidden">
+          <div class="form-field">
+            <label for="new-task-codex-approval" class="caption-sm text-mute">Aprovação</label>
+            <select id="new-task-codex-approval" class="text-input">
+              <option value="on-request">Sob demanda (recomendado)</option>
+              <option value="untrusted">Apenas confiáveis</option>
+              <option value="never">Sem prompt</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="new-task-codex-sandbox" class="caption-sm text-mute">Sandbox</label>
+            <select id="new-task-codex-sandbox" class="text-input">
+              <option value="workspace-write">Workspace (escrita)</option>
+              <option value="read-only">Somente leitura</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="new-task-claude-opts" class="form-grid-2 mt-2 hidden">
+          <div class="form-field">
+            <label for="new-task-claude-model" class="caption-sm text-mute">Modelo</label>
+            <select id="new-task-claude-model" class="text-input">
+              <option value="sonnet">Sonnet</option>
+              <option value="opus">Opus</option>
+              <option value="haiku">Haiku</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="new-task-claude-perm" class="caption-sm text-mute">Permissões</label>
+            <select id="new-task-claude-perm" class="text-input">
+              <option value="default">Aprovação remota</option>
+              <option value="acceptEdits">Auto-editar arquivos</option>
+              <option value="plan">Somente plano</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <form method="dialog">
+        <button type="submit" class="button-secondary">Cancelar</button>
+      </form>
+      <button type="button" class="button-primary" id="btn-confirm-new-task">Criar tarefa</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Modal: Informações / Login Device Code -->
+<dialog id="modal-info" class="app-dialog" closedby="any" aria-labelledby="info-dialog-title">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h1 id="info-dialog-title" class="heading-md">Informação</h1>
+      <form method="dialog">
+        <button type="submit" class="btn-close-modal" aria-label="Fechar diálogo">✕</button>
+      </form>
+    </div>
+    <div class="modal-body" id="info-dialog-body"></div>
+    <div class="modal-footer">
+      <form method="dialog">
+        <button type="submit" class="button-primary">Fechar</button>
+      </form>
+    </div>
+  </div>
+</dialog>
+
 <script src="app.js"></script>
 </body>
 </html>

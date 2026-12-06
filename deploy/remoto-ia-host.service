@@ -1,0 +1,18 @@
+[Unit]
+Description=Remoto IA Host Bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/remoto-ia
+EnvironmentFile=-%h/.config/remoto-ia/host.env
+Environment=REMOTO_STATE_FILE=%h/.local/state/remoto-ia/state.json
+ExecStart=/usr/bin/env node bridge.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,17 @@
+[Unit]
+Description=Remoto IA WebSocket Relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/remoto-ia
+EnvironmentFile=-%h/.config/remoto-ia/relay.env
+ExecStart=/usr/bin/env node relay/relay-server.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=default.target
